@@ -23,8 +23,16 @@ def fresh_tokens():
     return {"access_token": "A1", "refresh_token": "R1", "expires_at": time.time() + 3600}
 
 
+def test_local_times_keep_wall_clock_and_offset():
+    rec = store.add_local_times({"bedtime_start": "2026-11-01T23:15:00-08:00", "day": "2026-11-02"})
+    assert rec["bedtime_start_local"] == "2026-11-01T23:15:00"
+    assert rec["bedtime_start_utc_offset"] == "-08:00"
+    assert "day_local" not in rec
+
+
 def sleep_doc(i, score=80):
     return {"id": f"sleep-{i}", "day": f"2026-11-{i:02d}", "average_hrv": score,
+            "bedtime_start": "2026-11-01T23:15:00-08:00",
             "heart_rate": {"interval": 300.0, "items": [55.0, None, 54.0], "timestamp": "2026-11-01T23:00:00-08:00"}}
 
 
@@ -168,5 +176,7 @@ def test_build_keeps_latest_version_of_each_record(tmp_path):
     assert rows == [("sleep-1", 70), ("sleep-2", 99)]
     assert con.execute("SELECT count(*) FROM heartrate").fetchone() == (1,)
     assert con.execute("SELECT age FROM personal_info").fetchone() == (40,)
+    # Local wall-clock time survives the build; heartrate (UTC samples) gets no local column.
+    assert "timestamp_local" not in [r[0] for r in con.execute("DESCRIBE heartrate").fetchall()]
     # Nested sleep series stay queryable.
     assert con.execute("SELECT len(heart_rate.items) FROM sleep WHERE id = 'sleep-1'").fetchone() == (3,)

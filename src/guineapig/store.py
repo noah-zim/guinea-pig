@@ -7,6 +7,7 @@ Layout under the data directory:
 """
 
 import json
+import re
 import tempfile
 from pathlib import Path
 
@@ -36,6 +37,28 @@ def _key(rec: dict) -> str:
     return json.dumps(rec, sort_keys=True)
 
 
+_OFFSET_TS = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)([+-]\d\d:\d\d)$")
+
+# These report UTC samples, not the wearer's local time, so a "_local" column would mislead.
+_UTC_ENDPOINTS = {"heartrate", "ring_battery_level"}
+
+
+def add_local_times(rec: dict) -> dict:
+    """For each timestamp with a UTC offset, add <field>_local: the wall-clock time where it happened.
+
+    DuckDB stores TIMESTAMPTZ as an instant and drops the offset. Bedtime analysis needs the
+    clock time in the timezone you were in that night.
+    """
+    extra = {}
+    for k, v in rec.items():
+        if isinstance(v, str):
+            m = _OFFSET_TS.match(v)
+            if m:
+                extra[f"{k}_local"] = m.group(1)
+                extra[f"{k}_utc_offset"] = m.group(2)
+    return {**rec, **extra}
+
+
 def latest_records(endpoint_dir: Path) -> list[dict]:
     """Merge every raw file for one endpoint. Later fetches win, so Oura's revisions replace old values."""
     records: dict[str, dict] = {}
@@ -44,6 +67,8 @@ def latest_records(endpoint_dir: Path) -> list[dict]:
         for page in doc["pages"]:
             items = page["data"] if "data" in page else [page]
             for rec in items:
+                if endpoint_dir.name not in _UTC_ENDPOINTS:
+                    rec = add_local_times(rec)
                 records[_key(rec)] = {**rec, "_fetched_at": doc["fetched_at"]}
     return list(records.values())
 
