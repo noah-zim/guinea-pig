@@ -1,0 +1,91 @@
+/* Guinea Pig: Lab Pip brand. Single light look, by choice. */
+:root {
+  --mint: #DDF1EA;
+  --mint-soft: #EEF8F4;
+  --ginger: #E5873A;
+  --ink: #17333A;
+  --ink-soft: #46606A;
+  --beaker: #2F6FD6;
+  --blush: #F4A3A8;
+  --paper: #FFFFFF;
+  --f-display: "Grandstander", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --f-body: "Nunito Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--mint-soft); }
+body {
+  margin: 0;
+  background: var(--mint-soft);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.6;
+}
+a { color: var(--beaker); text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--beaker); outline-offset: 3px; border-radius: 4px; }
+
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+
+.top { padding-block: 18px; }
+.top .wrap { display: flex; align-items: center; gap: 10px; }
+.top a.home { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+.top img { width: 40px; height: auto; }
+.top span { font-family: var(--f-display); font-weight: 800; font-size: 22px; }
+
+.hero { background: var(--mint); padding-block: 48px 40px; text-align: center; }
+.hero img { width: min(260px, 70%); height: auto; }
+.hero h1 {
+  font-family: var(--f-display); font-weight: 800;
+  font-size: clamp(44px, 10vw, 72px); line-height: 1; margin: 12px 0 8px;
+}
+.hero p { font-size: 20px; margin: 0; }
+
+main { padding-block: 40px 56px; }
+main h2 { font-family: var(--f-display); font-weight: 700; font-size: 28px; line-height: 1.2; margin: 40px 0 10px; text-wrap: balance; }
+main h2:first-child { margin-top: 0; }
+main h1.page { font-family: var(--f-display); font-weight: 800; font-size: clamp(36px, 7vw, 48px); line-height: 1.1; margin: 8px 0 4px; }
+main p, main li { max-width: 65ch; }
+.effective { color: var(--ink-soft); margin-top: 0; }
+
+ol.steps { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 14px; counter-reset: step; }
+ol.steps li {
+  counter-increment: step;
+  display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 12px; padding: 14px 16px;
+}
+ol.steps li::before {
+  content: counter(step);
+  font-family: var(--f-display); font-weight: 800; font-size: 20px;
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ginger); color: var(--paper);
+}
+
+.status {
+  margin-top: 32px; padding: 14px 16px; border-radius: 12px;
+  background: var(--paper); border-left: 6px solid var(--ginger);
+}
+
+footer { border-top: 2px solid var(--mint); padding-block: 20px 32px; color: var(--ink-soft); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+
+/* Callback page */
+.code-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+.code-box code {
+  flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 16px;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 12px 14px;
+}
+button {
+  font: inherit; font-weight: 700; cursor: pointer;
+  background: var(--ink); color: var(--paper); border: 0; border-radius: 10px; padding: 12px 18px;
+}
+.error { border-left-color: #C2412D; }

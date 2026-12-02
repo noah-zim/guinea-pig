@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy · Guinea Pig</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;800&family=Nunito+Sans:wght@400;700&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <!-- This page is a spec for the code. Change this page before changing what the code does. -->
+  <nav class="top"><div class="wrap"><a class="home" href="./"><img src="assets/pip.svg" alt=""><span>Guinea Pig</span></a></div></nav>
+
+  <main class="wrap">
+    <h1 class="page">Privacy</h1>
+    <p class="effective">Effective December 2, 2026</p>
+
+    <p>Guinea Pig is a personal project by Noah Zimmerman. It helps a person run randomized sleep experiments on themselves using data from their Oura ring.</p>
+
+    <h2>What Guinea Pig reads</h2>
+    <p>When you connect your Oura account, Guinea Pig asks Oura for read access to:</p>
+    <ul>
+      <li>Personal information: age, sex, height, and weight</li>
+      <li>Daily summaries of sleep, readiness, and activity</li>
+      <li>Heart rate over time</li>
+      <li>Workouts</li>
+      <li>Tags you enter in the Oura app</li>
+      <li>Guided and unguided sessions</li>
+      <li>Blood oxygen (SpO2) during sleep</li>
+      <li>Heart health measures</li>
+    </ul>
+    <p>Guinea Pig does not ask for your email address. It only reads. It never writes to your Oura account or changes anything in it.</p>
+
+    <h2>Where your data is kept</h2>
+    <p>Guinea Pig runs on your own computer. Your Oura data, and the token that lets Guinea Pig read it, are stored there. Guinea Pig does not send your Oura data to any server. There is no Guinea Pig server.</p>
+
+    <h2>Who gets your data</h2>
+    <p>No one. Your Oura data is not sold, rented, or shared.</p>
+
+    <h2>This website</h2>
+    <p>This site is hosted on GitHub Pages. When you visit, GitHub receives standard request information such as your IP address and browser type. The site loads its fonts from Google Fonts, so Google receives similar request information. The site may add other third-party services, such as analytics. These services handle request information under their own privacy policies.</p>
+    <p>When you connect your Oura account, Oura may send you back to this site's callback page with a one-time authorization code in the address. The page shows you the code so you can paste it into Guinea Pig on your computer. The page does not store or send the code anywhere. The code cannot be used without Guinea Pig's client secret, which stays on your computer.</p>
+    <p>The website never receives your Oura data.</p>
+
+    <h2>Stopping and deleting</h2>
+    <p>To stop access, revoke Guinea Pig in your Oura account settings. To delete your data, delete Guinea Pig's data folder on your computer. Nothing is kept anywhere else.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, this page and its effective date will be updated.</p>
+
+    <h2>Contact</h2>
+    <p>Open an issue at <a href="https://github.com/noah-zim/guinea-pig/issues">github.com/noah-zim/guinea-pig/issues</a>.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="./">Home</a>
+      <a href="terms.html">Terms</a>
+      <a href="https://github.com/noah-zim/guinea-pig">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
