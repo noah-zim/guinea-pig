@@ -80,6 +80,24 @@ def latest_records(endpoint_dir: Path) -> list[dict]:
     return list(records.values())
 
 
+# One flat row per Eight Sleep night. Durations in minutes. Field names from the trends API (model v2).
+EIGHTSLEEP_NIGHTS_VIEW = """
+CREATE OR REPLACE VIEW eightsleep_nights AS
+SELECT day,
+  sleepStart, sleepEnd, presenceStart, presenceEnd,
+  sleepDuration / 60.0 AS sleep_min, deepDuration / 60.0 AS deep_min, remDuration / 60.0 AS rem_min,
+  lightDuration / 60.0 AS light_min, deepPercent AS deep_pct, wasoDuration / 60.0 AS waso_min, wakeupCount AS wakeups,
+  snoreDuration / 60.0 AS snore_min, heavySnoreDuration / 60.0 AS heavy_snore_min,
+  snorePercent AS snore_pct, heavySnorePercent AS heavy_snore_pct, mitigationEvents AS snore_mitigation_events,
+  sleepQualityScore.heartRate."current" AS heart_rate, sleepQualityScore.hrv."current" AS hrv,
+  sleepQualityScore.respiratoryRate."current" AS breathing_rate,
+  list_avg(list_transform(sessions[1].timeseries.tempBedC, lambda x: x[2]::DOUBLE)) AS bed_temp_c,
+  list_avg(list_transform(sessions[1].timeseries.tempRoomC, lambda x: x[2]::DOUBLE)) AS room_temp_c,
+  score
+FROM eightsleep_trends
+"""
+
+
 def _q(path: Path) -> str:
     return "'" + str(path).replace("'", "''") + "'"
 
@@ -106,5 +124,10 @@ def build(data_dir: Path, log=print) -> Path:
             Path(tmp.name).unlink()
         con.execute(f'CREATE OR REPLACE VIEW "{ep_dir.name}" AS SELECT * FROM read_parquet({_q(out)})')
         log(f"{ep_dir.name}: {len(recs)} rows")
+    if (tables / "eightsleep_trends.parquet").exists():
+        try:
+            con.execute(EIGHTSLEEP_NIGHTS_VIEW)
+        except duckdb.Error as e:  # the unofficial API changed shape; keep the raw table usable
+            log(f"eightsleep_nights: skipped ({str(e).splitlines()[0]})")
     con.close()
     return db_path
