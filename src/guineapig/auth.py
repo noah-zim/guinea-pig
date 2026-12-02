@@ -4,6 +4,7 @@ import html
 import json
 import os
 import secrets
+import socket
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -71,6 +72,21 @@ def refresh(tok: dict, http: httpx.Client) -> dict:
     return save_tokens(new)
 
 
+class LocalServer(HTTPServer):
+    """Listens on both ::1 and 127.0.0.1, since browsers may resolve localhost to either.
+
+    Address reuse is off so a second server on the same port fails loudly instead of
+    silently sharing the port and catching the redirect.
+    """
+
+    address_family = socket.AF_INET6
+    allow_reuse_address = False
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
 def _wait_for_local_code(state: str, url: str) -> str:
     result: dict = {}
 
@@ -101,7 +117,11 @@ def _wait_for_local_code(state: str, url: str) -> str:
         def log_message(self, *args):  # keep the code out of the terminal
             pass
 
-    server = HTTPServer(("127.0.0.1", config.LOCAL_PORT), Handler)
+    try:
+        server = LocalServer(("::", config.LOCAL_PORT), Handler)
+    except OSError:
+        raise SystemExit(f"Port {config.LOCAL_PORT} is in use. Stop whatever is using it "
+                         f"(lsof -i :{config.LOCAL_PORT}), or run: gp auth --paste")
     print("Opening Oura in your browser. Approve access there.")
     webbrowser.open(url)
     try:

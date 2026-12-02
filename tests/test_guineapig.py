@@ -44,6 +44,29 @@ def test_authorize_url_has_scopes_and_redirect():
     assert q["state"] == ["st"] and q["response_type"] == ["code"]
 
 
+def test_local_server_answers_ipv4_and_ipv6(monkeypatch):
+    import threading
+    srv = auth.LocalServer(("::", 0), auth.BaseHTTPRequestHandler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        for host in ("127.0.0.1", "[::1]"):
+            r = httpx.get(f"http://{host}:{port}/")
+            assert r.status_code == 501  # reached our server; base handler has no GET
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_local_server_refuses_a_busy_port():
+    srv = auth.LocalServer(("::", 0), auth.BaseHTTPRequestHandler)
+    try:
+        with pytest.raises(OSError):
+            auth.LocalServer(("::", srv.server_address[1]), auth.BaseHTTPRequestHandler)
+    finally:
+        srv.server_close()
+
+
 def test_token_file_is_private():
     auth.save_tokens({"access_token": "a", "refresh_token": "r", "expires_in": 100})
     mode = stat.S_IMODE(auth.token_path().stat().st_mode)
