@@ -39,6 +39,9 @@ FROM m LEFT JOIN per USING (id) ORDER BY m.day
 ES_SQL = """SELECT day, snore_min, heavy_snore_min, deep_min, waso_min, wakeups, heart_rate, hrv
             FROM eightsleep_nights"""
 
+# Oura's headline scores, one per day (latest record if Oura sent more than one).
+SCORES_SQL = """SELECT day, arg_max(score, timestamp) AS score FROM {table} GROUP BY day"""
+
 # Tags are entered in the evening; they belong to the night that ends the next morning.
 TAGS_SQL = """SELECT start_day + 1 AS day,
   list(DISTINCT lower(coalesce(custom_name, regexp_replace(tag_type_code, '^tag_(generic|sleep)_', '')))) AS tags
@@ -74,6 +77,8 @@ def nights(db_path: Path) -> dict:
         rows = _rows(con, NIGHTS_SQL) if _has(con, "sleep") else []
         es = {r["day"]: r for r in _rows(con, ES_SQL)} if _has(con, "eightsleep_nights") else {}
         tags = {r["day"]: r["tags"] for r in _rows(con, TAGS_SQL)} if _has(con, "enhanced_tag") else {}
+        scores = {t: ({r["day"]: r["score"] for r in _rows(con, SCORES_SQL.format(table=t))} if _has(con, t) else {})
+                  for t in ("daily_sleep", "daily_readiness")}
     finally:
         con.close()
     out, seen = [], set()
@@ -82,6 +87,7 @@ def nights(db_path: Path) -> dict:
         e = es.get(r["day"], {})
         out.append({
             **r, "wakes_ge5": wakes, "waso_min": waso,
+            "sleep_score": scores["daily_sleep"].get(r["day"]), "readiness_score": scores["daily_readiness"].get(r["day"]),
             "night_of": (r["day"] - timedelta(days=1)).strftime("%a"),
             "es_snore_min": e.get("snore_min"), "es_heavy_snore_min": e.get("heavy_snore_min"),
             "es_deep_min": e.get("deep_min"), "es_waso_min": e.get("waso_min"), "es_wakeups": e.get("wakeups"),

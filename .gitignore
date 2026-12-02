@@ -11,3 +11,7 @@ guinea-pig-data/
 oura-token.json
 *.env
 .env*
+
+# Research notes and reports (may reference personal sleep data)
+research_notes/
+reports/

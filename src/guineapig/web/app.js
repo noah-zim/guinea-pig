@@ -7,6 +7,8 @@ const V2_START = "2025-01-01"; // Oura's v2 sleep algorithm: stages before this 
 
 // dir: +1 higher is better, -1 lower is better. dec: decimals shown.
 const METRICS = {
+  sleep_score: { label: "Sleep score", src: "Oura", unit: "", dir: 1, color: "#1F7A55", dec: 0 },
+  readiness_score: { label: "Readiness score", src: "Oura", unit: "", dir: 1, color: "#1F7A55", dec: 0 },
   deep_min: { label: "Deep sleep", src: "Oura", unit: "min", dir: 1, color: "#2F6FD6", dec: 0 },
   hr_first4h: { label: "Heart rate, first 4 h", src: "Oura", unit: "bpm", dir: -1, color: "#17333A", dec: 1 },
   hrv: { label: "HRV", src: "Oura", unit: "ms", dir: 1, color: "#2F6FD6", dec: 0 },
@@ -23,8 +25,8 @@ const METRICS = {
   es_snore_min: { label: "Snoring, any", src: "Eight Sleep", unit: "min", dir: -1, color: "#E5873A", dec: 0 },
   es_deep_min: { label: "Deep sleep", src: "Eight Sleep", unit: "min", dir: 1, color: "#2F6FD6", dec: 0 },
 };
-const TREND_KEYS = ["deep_min", "hr_first4h", "hrv", "es_heavy_snore_min", "wakes_ge5", "sleep_h"];
-const COMPARE_KEYS = ["hr_first4h", "hrv_first2h", "avg_hr", "hrv", "lowest_hr", "deep_min", "awake_min", "waso_min",
+const TREND_KEYS = ["sleep_score", "deep_min", "hr_first4h", "hrv", "es_heavy_snore_min", "wakes_ge5", "sleep_h", "readiness_score"];
+const COMPARE_KEYS = ["sleep_score", "readiness_score", "hr_first4h", "hrv_first2h", "avg_hr", "hrv", "lowest_hr", "deep_min", "awake_min", "waso_min",
   "wakes_ge5", "efficiency", "sleep_h", "latency_min", "es_heavy_snore_min", "es_snore_min", "es_deep_min"];
 
 let NIGHTS = [];

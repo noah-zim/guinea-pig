@@ -209,9 +209,12 @@ def test_dashboard_api_nights_and_night(tmp_path):
         "sessions": [{"ts": "2026-11-01T23:05:00-05:00", "stages": [{"stage": "light", "duration": 600}, {"stage": "deep", "duration": 1200}],
                       "snoring": [{"intensity": "none", "duration": 300}, {"intensity": "heavy", "duration": 120}],
                       "timeseries": {"tempBedC": [["t", 30.0]], "tempRoomC": [["t", 19.0]]}}]}]}])
+    store.write_raw(raw, "daily_sleep", "20261202T000000Z", "a", {}, [{"data": [
+        {"id": "ds1", "day": "2026-11-02", "score": 81, "timestamp": "2026-11-02T00:00:00-05:00"}]}])
     db = store.build(data, log=lambda _: None)
 
     rows = dash.nights(db)["nights"]
+    assert rows[0]["sleep_score"] == 81 and rows[0]["readiness_score"] is None
     assert len(rows) == 1
     r = rows[0]
     assert r["night_of"] == "Sun" and r["tags"] == ["magnesium"]
