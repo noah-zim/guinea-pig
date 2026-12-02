@@ -31,6 +31,19 @@ def data_dir() -> Path:
     return Path(os.environ.get("GUINEA_PIG_DATA", Path.home() / "guinea-pig-data")).expanduser()
 
 
+EIGHTSLEEP_SERVICE = "guinea-pig-eightsleep"
+
+
+def keychain(service: str, account: str) -> str | None:
+    """Read one item from the macOS login Keychain, or None if it isn't there."""
+    try:
+        r = subprocess.run(["security", "find-generic-password", "-s", service, "-a", account, "-w"],
+                           capture_output=True, text=True, check=True)
+        return r.stdout.strip() or None
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return None
+
+
 def client_secret() -> str:
     """Read the client secret from the environment, then the macOS Keychain."""
     secret = os.environ.get("OURA_CLIENT_SECRET")

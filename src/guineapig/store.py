@@ -32,6 +32,8 @@ def write_raw(raw_dir: Path, endpoint: str, fetched_at: str, label: str, params:
 def _key(rec: dict) -> str:
     if rec.get("id"):
         return rec["id"]
+    if rec.get("day"):  # Eight Sleep trends: one record per night, no id
+        return rec["day"]
     if rec.get("timestamp"):  # heartrate, battery: no id, one sample per timestamp and source
         return json.dumps([rec["timestamp"], rec.get("source")])
     return json.dumps(rec, sort_keys=True)
@@ -65,7 +67,12 @@ def latest_records(endpoint_dir: Path) -> list[dict]:
     for f in sorted(endpoint_dir.glob("*.json")):  # names start with fetched_at, so this is time order
         doc = json.loads(f.read_text())
         for page in doc["pages"]:
-            items = page["data"] if "data" in page else [page]
+            if "data" in page:  # Oura collections
+                items = page["data"]
+            elif "days" in page:  # Eight Sleep trends
+                items = page["days"]
+            else:  # single documents
+                items = [page]
             for rec in items:
                 if endpoint_dir.name not in _UTC_ENDPOINTS:
                     rec = add_local_times(rec)

@@ -147,6 +147,44 @@ def test_gated_endpoints_are_not_pulled_by_default(tmp_path):
     assert set(hit) == set(oura.DEFAULT_ENDPOINTS)
 
 
+def eight_creds():
+    return {"email": "e@x", "password": "pw", "app_client_id": "cid", "app_client_secret": "csec"}
+
+
+def test_eightsleep_login_trends_relogin_and_build(tmp_path):
+    from guineapig import eightsleep
+    seen = {"logins": 0, "trends": []}
+
+    def handler(req: httpx.Request):
+        if req.url.host == "auth-api.8slp.net":
+            body = json.loads(req.content)
+            assert body["grant_type"] == "password" and body["username"] == "e@x" and body["client_id"] == "cid"
+            seen["logins"] += 1
+            return httpx.Response(200, json={"access_token": f"T{seen['logins']}", "expires_in": 3600, "userId": "u1"})
+        assert req.url.path == "/v1/users/u1/trends"
+        assert "content-type" not in req.headers  # the Eight Sleep edge rejects bodyless GETs with one
+        seen["trends"].append(dict(req.url.params))
+        if req.headers["authorization"] == "Bearer T1" and len(seen["trends"]) == 1:
+            return httpx.Response(401)  # stale token: client must sign in again
+        frm = req.url.params["from"]
+        return httpx.Response(200, json={"days": [{"day": frm, "score": 80, "snoreDuration": 600,
+                                                    "sessions": [{"timeseries": {"tempBedC": [["t", 30.1]]}}]}]})
+
+    client = eightsleep.EightSleep(http=httpx.Client(transport=httpx.MockTransport(handler)),
+                                   creds=eight_creds(), sleep=lambda s: None)
+    raw = tmp_path / "data" / "raw"
+    n = eightsleep.pull(client, date(2026, 10, 1), date(2026, 11, 15), raw, tz="America/New_York", log=lambda _: None)
+    assert n == 2 and seen["logins"] == 2
+    assert seen["trends"][-1]["model-version"] == "v2" and seen["trends"][-1]["tz"] == "America/New_York"
+    assert stat.S_IMODE(eightsleep.token_path().stat().st_mode) == 0o600
+
+    # A later fetch revises one night; the table keeps one row per night, latest wins.
+    store.write_raw(raw, eightsleep.SOURCE, "29990101T000000Z", "x", {}, [{"days": [{"day": "2026-10-01", "score": 91}]}])
+    con = duckdb.connect(str(store.build(tmp_path / "data", log=lambda _: None)), read_only=True)
+    assert con.execute("SELECT day::VARCHAR, score FROM eightsleep_trends ORDER BY day").fetchall() == [
+        ("2026-10-01", 91), ("2026-10-31", 80)]
+
+
 def test_windows_cover_range_in_30_day_chunks():
     w = list(oura.windows(date(2026, 1, 1), date(2026, 3, 15)))
     assert w[0] == (date(2026, 1, 1), date(2026, 1, 31))

@@ -3,7 +3,7 @@
 import argparse
 from datetime import date, timedelta
 
-from . import auth, config, oura, store
+from . import auth, config, eightsleep, oura, store
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     pl.add_argument("--only", help="Comma-separated endpoints. Default: all.")
     pl.add_argument("--sandbox", action="store_true", help="Use Oura's sandbox data instead of yours.")
     pl.add_argument("--no-build", action="store_true", help="Skip rebuilding tables.")
+    pl.add_argument("--source", choices=["all", "oura", "eightsleep"], default="all",
+                    help="Which device to pull. 'all' skips Eight Sleep if its credentials are missing.")
 
     sub.add_parser("build", help="Rebuild Parquet tables and the DuckDB file from the raw store.")
 
@@ -38,7 +40,20 @@ def main(argv: list[str] | None = None) -> None:
         if unknown:
             raise SystemExit(f"Unknown endpoints: {', '.join(sorted(unknown))}")
         print(f"Pulling {start} to {end} into {raw}")
-        failures = oura.pull(oura.Oura(sandbox=args.sandbox), start, end, raw, endpoints)
+        failures: dict = {}
+        if args.source in ("all", "oura"):
+            failures = oura.pull(oura.Oura(sandbox=args.sandbox), start, end, raw, endpoints)
+        if args.source in ("all", "eightsleep") and not args.sandbox and not endpoints:
+            if eightsleep.credentials():
+                try:
+                    eightsleep.pull(eightsleep.EightSleep(), start, end, raw)
+                except eightsleep.EightSleepError as e:
+                    print(f"{eightsleep.SOURCE}: failed (HTTP {e.status})")
+                    failures[eightsleep.SOURCE] = e.status
+            elif args.source == "eightsleep":
+                raise SystemExit("Eight Sleep credentials missing: " + ", ".join(eightsleep.missing_credentials()))
+            else:
+                print(f"{eightsleep.SOURCE}: skipped (no credentials)")
         if not args.no_build and not args.sandbox:
             print(f"Database: {store.build(data)}")
         if failures:
