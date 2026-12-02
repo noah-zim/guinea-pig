@@ -1,0 +1,78 @@
+"""Raw storage and the analysis tables built from it.
+
+Layout under the data directory:
+  raw/<endpoint>/<fetched_at>_<range>.json   one file per request, written once, never changed
+  tables/<endpoint>.parquet                   latest version of each record, rebuilt from raw
+  guinea-pig.duckdb                           views over the Parquet tables
+"""
+
+import json
+import tempfile
+from pathlib import Path
+
+import duckdb
+
+
+def write_raw(raw_dir: Path, endpoint: str, fetched_at: str, label: str, params: dict, pages: list[dict]) -> Path:
+    d = raw_dir / endpoint
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"{fetched_at}_{label}.json"
+    doc = {
+        "endpoint": endpoint,
+        "fetched_at": fetched_at,
+        "params": {k: v for k, v in params.items() if k != "next_token"},
+        "pages": pages,
+    }
+    with open(path, "x") as f:  # "x": refuse to overwrite an existing raw file
+        json.dump(doc, f)
+    return path
+
+
+def _key(rec: dict) -> str:
+    if rec.get("id"):
+        return rec["id"]
+    if rec.get("timestamp"):  # heartrate, battery: no id, one sample per timestamp and source
+        return json.dumps([rec["timestamp"], rec.get("source")])
+    return json.dumps(rec, sort_keys=True)
+
+
+def latest_records(endpoint_dir: Path) -> list[dict]:
+    """Merge every raw file for one endpoint. Later fetches win, so Oura's revisions replace old values."""
+    records: dict[str, dict] = {}
+    for f in sorted(endpoint_dir.glob("*.json")):  # names start with fetched_at, so this is time order
+        doc = json.loads(f.read_text())
+        for page in doc["pages"]:
+            items = page["data"] if "data" in page else [page]
+            for rec in items:
+                records[_key(rec)] = {**rec, "_fetched_at": doc["fetched_at"]}
+    return list(records.values())
+
+
+def _q(path: Path) -> str:
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def build(data_dir: Path, log=print) -> Path:
+    raw, tables = data_dir / "raw", data_dir / "tables"
+    tables.mkdir(parents=True, exist_ok=True)
+    db_path = data_dir / "guinea-pig.duckdb"
+    con = duckdb.connect(str(db_path))
+    for ep_dir in sorted(p for p in raw.iterdir() if p.is_dir()) if raw.exists() else []:
+        recs = latest_records(ep_dir)
+        if not recs:
+            continue
+        out = tables / f"{ep_dir.name}.parquet"
+        with tempfile.NamedTemporaryFile("w", suffix=".ndjson", delete=False) as tmp:
+            for r in recs:
+                tmp.write(json.dumps(r) + "\n")
+        try:
+            con.execute(
+                f"COPY (SELECT * FROM read_json_auto({_q(Path(tmp.name))}, format='newline_delimited', sample_size=-1))"
+                f" TO {_q(out)} (FORMAT parquet)"
+            )
+        finally:
+            Path(tmp.name).unlink()
+        con.execute(f'CREATE OR REPLACE VIEW "{ep_dir.name}" AS SELECT * FROM read_parquet({_q(out)})')
+        log(f"{ep_dir.name}: {len(recs)} rows")
+    con.close()
+    return db_path

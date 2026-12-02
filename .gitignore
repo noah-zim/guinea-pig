@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Never commit health data, tokens, or secrets.
+guinea-pig-data/
+*.duckdb
+*.parquet
+oura-token.json
+*.env
+.env*
