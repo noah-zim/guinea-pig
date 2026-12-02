@@ -56,6 +56,16 @@ scripts/schedule.sh --remove   # uninstall
 This installs a launchd job. If the Mac is asleep at that hour, it runs on wake. Output goes to
 `~/guinea-pig-data/logs/pull.log`. To run it now: `launchctl kickstart gui/$(id -u)/com.guinea-pig.pull`.
 
+## Dashboard
+
+```bash
+uv run gp dash
+```
+
+Opens a local dashboard at http://127.0.0.1:8770 with three tabs: Trends, Last night (both devices'
+stages, snoring, and heart rate minute by minute), and Compare (two groups of nights, any outcome).
+It reads the DuckDB file read-only and serves only to this machine.
+
 ## Querying
 
 Install the DuckDB command line (`brew install duckdb`) at the same version as the Python package

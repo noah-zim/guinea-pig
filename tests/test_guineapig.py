@@ -185,6 +185,46 @@ def test_eightsleep_login_trends_relogin_and_build(tmp_path):
         ("2026-10-01", 91), ("2026-10-31", 80)]
 
 
+def test_dashboard_api_nights_and_night(tmp_path):
+    from guineapig import dash
+    data = tmp_path / "data"
+    raw = data / "raw"
+    # 30-second stages: 2 min awake (latency), sleep, a 6-min wake, sleep, final wake.
+    p30 = "4444" + "2222111122" * 6 + "4" * 12 + "2233" * 10 + "44"
+    night = {**sleep_doc(2), "type": "long_sleep", "total_sleep_duration": 25200, "deep_sleep_duration": 3000,
+             "rem_sleep_duration": 5400, "efficiency": 85, "latency": 600, "awake_time": 3600,
+             "lowest_heart_rate": 52, "average_heart_rate": 58.0, "sleep_algorithm_version": "v2",
+             "bedtime_start": "2026-11-01T23:00:00-05:00", "bedtime_end": "2026-11-02T07:00:00-05:00",
+             "sleep_phase_30_sec": p30, "sleep_phase_5_min": "4211223", "hrv": {"interval": 300.0, "items": [20.0, 22.0], "timestamp": "2026-11-01T23:00:00-05:00"}}
+    store.write_raw(raw, "sleep", "20261202T000000Z", "a", {}, [{"data": [night]}])
+    store.write_raw(raw, "enhanced_tag", "20261202T000000Z", "a", {}, [{"data": [
+        {"id": "t1", "tag_type_code": "tag_generic_magnesium", "custom_name": None, "start_day": "2026-11-01", "start_time": "2026-11-01T20:05:59-05:00"}]}])
+    store.write_raw(raw, "eightsleep_trends", "20261202T000000Z", "a", {}, [{"days": [{
+        "day": "2026-11-02", "snoreDuration": 600, "heavySnoreDuration": 300, "deepDuration": 4200, "wasoDuration": 600,
+        "wakeupCount": 1, "sleepDuration": 25000, "remDuration": 5000, "lightDuration": 15000, "deepPercent": 0.17,
+        "snorePercent": 2, "heavySnorePercent": 1, "mitigationEvents": 0, "score": 80,
+        "sleepStart": "2026-11-01T23:10:00-05:00", "sleepEnd": "2026-11-02T06:50:00-05:00",
+        "presenceStart": "2026-11-01T23:00:00-05:00", "presenceEnd": "2026-11-02T07:00:00-05:00",
+        "sleepQualityScore": {"heartRate": {"current": 55.0}, "hrv": {"current": 25.0}, "respiratoryRate": {"current": 14.0}},
+        "sessions": [{"ts": "2026-11-01T23:05:00-05:00", "stages": [{"stage": "light", "duration": 600}, {"stage": "deep", "duration": 1200}],
+                      "snoring": [{"intensity": "none", "duration": 300}, {"intensity": "heavy", "duration": 120}],
+                      "timeseries": {"tempBedC": [["t", 30.0]], "tempRoomC": [["t", 19.0]]}}]}]}])
+    db = store.build(data, log=lambda _: None)
+
+    rows = dash.nights(db)["nights"]
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["night_of"] == "Sun" and r["tags"] == ["magnesium"]
+    assert r["wakes_ge5"] == 1 and r["deep_min"] == 50
+    assert r["es_heavy_snore_min"] == 5 and r["es_deep_min"] == 70
+
+    d = dash.night(db, date(2026, 11, 2))
+    assert d["oura"]["phases"] == "4211223" and d["oura"]["utc_offset"] == "-05:00"
+    assert d["eightsleep"]["snoring"][1]["intensity"] == "heavy"
+    assert d["eightsleep"]["start"] == pytest.approx(d["oura"]["start"] + 300)
+    json.dumps(d, default=str)  # serializable as the server sends it
+
+
 def test_windows_cover_range_in_30_day_chunks():
     w = list(oura.windows(date(2026, 1, 1), date(2026, 3, 15)))
     assert w[0] == (date(2026, 1, 1), date(2026, 1, 31))

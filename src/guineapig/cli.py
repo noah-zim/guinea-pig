@@ -26,6 +26,10 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("build", help="Rebuild Parquet tables and the DuckDB file from the raw store.")
 
+    ds = sub.add_parser("dash", help="Open the dashboard in your browser (local only).")
+    ds.add_argument("--port", type=int, default=8770)
+    ds.add_argument("--no-open", action="store_true", help="Don't open a browser.")
+
     args = p.parse_args(argv)
     data = config.data_dir()
 
@@ -61,6 +65,9 @@ def main(argv: list[str] | None = None) -> None:
                              + ", ".join(f"{k} ({v})" for k, v in failures.items()))
     elif args.cmd == "build":
         print(f"Database: {store.build(data)}")
+    elif args.cmd == "dash":
+        from . import dash
+        dash.serve(port=args.port, open_browser=not args.no_open)
 
 
 if __name__ == "__main__":
