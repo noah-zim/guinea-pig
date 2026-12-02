@@ -126,6 +126,19 @@ def test_pagination_retry_refresh_and_failures(tmp_path):
     assert not any("55.0" in line or "81" in line for line in logs)  # counts only, no values
 
 
+def test_gated_endpoints_are_not_pulled_by_default(tmp_path):
+    hit = []
+
+    def handler(req):
+        hit.append(req.url.path.rsplit("/", 1)[-1])
+        return httpx.Response(200, json={"data": [], "next_token": None, "id": "me"})
+
+    client, _ = make_client(handler)
+    oura.pull(client, date(2026, 11, 1), date(2026, 11, 2), tmp_path / "raw", log=lambda _: None)
+    assert not set(hit) & set(oura.GATED_ENDPOINTS)
+    assert set(hit) == set(oura.DEFAULT_ENDPOINTS)
+
+
 def test_windows_cover_range_in_30_day_chunks():
     w = list(oura.windows(date(2026, 1, 1), date(2026, 3, 15)))
     assert w[0] == (date(2026, 1, 1), date(2026, 1, 31))

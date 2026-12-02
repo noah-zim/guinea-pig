@@ -20,6 +20,12 @@ UNRANGED_ENDPOINTS = ["ring_configuration"]
 SINGLE_ENDPOINTS = ["personal_info"]
 ALL_ENDPOINTS = DATE_ENDPOINTS + DATETIME_ENDPOINTS + UNRANGED_ENDPOINTS + SINGLE_ENDPOINTS
 
+# Returned 401 on the first real pull (December 2, 2026) even after a token refresh, while every
+# other endpoint worked with the same token. Oura gates them behind access our scopes don't cover.
+# Left out of the default pull; still available with --only.
+GATED_ENDPOINTS = ["daily_resilience", "ring_battery_level", "ring_configuration"]
+DEFAULT_ENDPOINTS = [e for e in ALL_ENDPOINTS if e not in GATED_ENDPOINTS]
+
 # The spec documents no maximum range. 30-day windows keep each request and each raw file small.
 WINDOW_DAYS = 30
 
@@ -104,7 +110,7 @@ def pull(client: Oura, start: date, end: date, raw_dir: Path,
     """
     fetched_at = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     failures: dict[str, int] = {}
-    for ep in endpoints or ALL_ENDPOINTS:
+    for ep in endpoints or DEFAULT_ENDPOINTS:
         n = 0
         try:
             for params, label in _requests(ep, start, end):
