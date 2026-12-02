@@ -42,9 +42,31 @@ Everything goes in `~/guinea-pig-data` (override with `GUINEA_PIG_DATA`). Nothin
 Each pull re-fetches the last 7 days because Oura revises recent records. Raw keeps every version.
 Tables keep the latest.
 
+Three endpoints (`daily_resilience`, `ring_battery_level`, `ring_configuration`) return 401 for this
+app, so the default pull skips them. `--only` still requests them.
+
+## Daily pull
+
 ```bash
-duckdb ~/guinea-pig-data/guinea-pig.duckdb -c "SELECT day, score FROM daily_sleep ORDER BY day DESC LIMIT 7"
+scripts/schedule.sh            # install: gp pull every day at 11:00
+scripts/schedule.sh 9          # or at 09:00
+scripts/schedule.sh --remove   # uninstall
 ```
+
+This installs a launchd job. If the Mac is asleep at that hour, it runs on wake. Output goes to
+`~/guinea-pig-data/logs/pull.log`. To run it now: `launchctl kickstart gui/$(id -u)/com.guinea-pig.pull`.
+
+## Querying
+
+Install the DuckDB command line (`brew install duckdb`) at the same version as the Python package
+(`uv run python -c "import duckdb; print(duckdb.__version__)"`).
+
+```bash
+duckdb -readonly ~/guinea-pig-data/guinea-pig.duckdb
+```
+
+Open it read-only, or close it before a pull. DuckDB allows one writer, and the pull rebuilds the file.
+The Parquet files in `tables/` also open directly in R, pandas, or polars.
 
 ## Tests
 
