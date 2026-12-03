@@ -853,12 +853,13 @@
     ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>'
     : '<path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
 
-  window.renderHome = function (view, nights) {
+  // opts.public: the public website's copy. No lab report (it would need personal data) and no dashboard links.
+  window.renderHome = function (view, nights, opts = {}) {
     const g = ++gen;
     const exp = store.get("gp-lab-exp", 41), carrots = store.get("gp-lab-carrots", 0);
     view.innerHTML = `
-    <section class="home">
-      <div class="home-head">
+    <section class="labhome">
+      <div class="labhome-head">
         <div>
           <h1>Pip's Sleep Lab</h1>
           <p class="caption" id="caption">${reduced ? "Click Pip to say hi." : "Pip is getting the lab ready…"}</p>
@@ -867,12 +868,12 @@
       </div>
       <div class="stage">${sceneSVG(exp, carrots)}</div>
       <p class="hint">Psst! Click Pip. Then try the Snack-o-Tron, the flasks, the jars, the lamp, the window and the alarm clock.</p>
-      <section class="home-links" aria-label="Dashboard">
+      ${opts.public ? "" : `<section class="labhome-links" aria-label="Dashboard">
         <article class="lab-report" id="lab-report"><span class="label">Lab report</span><p class="muted">Loading last night…</p></article>
         <a class="go" href="#trends"><b>Trends</b><span>Every night at a glance</span></a>
         <a class="go" href="#night"><b>Last night</b><span>The night, minute by minute</span></a>
         <a class="go" href="#compare"><b>Compare</b><span>Which nights go better</span></a>
-      </section>
+      </section>`}
     </section>`;
     const svg = view.querySelector("#lab"), q = (s) => svg.querySelector(s);
     S = {
@@ -895,7 +896,7 @@
       sb.setAttribute("aria-pressed", Sound.on); sb.innerHTML = `${speaker(Sound.on)}<span>${Sound.on ? "Sound on" : "Sound off"}</span>`;
       snd("wheek");
     };
-    if (nights && nights.length) window.homeStats(nights);
+    if (!opts.public && nights && nights.length) window.homeStats(nights);
     const quiet = (e) => { if (e !== STOP) console.error(e); };
     if (!reduced) { story(g).catch(quiet); blinkLoop(g).catch(quiet); }
   };

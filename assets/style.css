@@ -69,6 +69,11 @@ ol.steps li::before {
   background: var(--ginger); color: var(--paper);
 }
 
+.lab-link {
+  margin-top: 32px; padding: 14px 16px; border-radius: 12px;
+  background: #FFF6D6; border: 2px solid var(--ink); font-weight: 700;
+}
+
 .status {
   margin-top: 32px; padding: 14px 16px; border-radius: 12px;
   background: var(--paper); border-left: 6px solid var(--ginger);

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pip's Sleep Lab</title>
+  <meta name="description" content="Pip the guinea pig brews potions, raids the Snack-o-Tron and naps for science. Click everything.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;800&family=Nunito+Sans:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../src/guineapig/web/lab.css">
+  <style>
+    .lab-page .wrap { max-width: 1200px; }
+    .lab-page main { padding-block: 8px 48px; }
+  </style>
+</head>
+<body class="lab-page">
+  <header class="top">
+    <div class="wrap"><a class="home" href="../"><img src="../assets/pip.svg" alt=""><span>Guinea Pig</span></a></div>
+  </header>
+  <main class="wrap" id="lab-root"></main>
+  <footer>
+    <div class="wrap">
+      <a href="../">Home</a>
+      <a href="../privacy.html">Privacy</a>
+      <a href="../terms.html">Terms</a>
+      <a href="https://github.com/noah-zim/guinea-pig">GitHub</a>
+    </div>
+  </footer>
+  <!-- The same lab code the Guinea Pig dashboard uses, in its public mode (no personal data). -->
+  <script src="../src/guineapig/web/home.js"></script>
+  <script>window.renderHome(document.getElementById("lab-root"), [], { public: true });</script>
+</body>
+</html>
