@@ -69,10 +69,17 @@ function delta(now, base, key, spread) {
 }
 
 // ---------- routing ----------
+const TABS = ["home", "trends", "night", "compare"];
+let loadState = "loading", loadError = "";
+const currentTab = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 function route() {
-  const tab = ["trends", "night", "compare"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "trends";
+  const tab = currentTab();
   document.querySelectorAll("[data-tab]").forEach((a) => (a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   window.scrollTo(0, 0);
+  window.stopHome();
+  if (tab === "home") return window.renderHome(view, NIGHTS);
+  if (loadState === "loading") { view.innerHTML = `<p class="muted">Loading your nights…</p>`; return; }
+  if (loadState === "error") { view.innerHTML = `<p>${esc(loadError)}</p>`; return; }
   if (!NIGHTS.length) { view.innerHTML = `<p class="muted">No nights yet. Run <code>gp pull</code>.</p>`; return; }
   ({ trends: renderTrends, night: renderNight, compare: renderCompare })[tab]();
 }
@@ -84,8 +91,9 @@ async function getJSON(url) {
   if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
   return j;
 }
-getJSON("/api/nights").then((j) => { NIGHTS = j.nights; route(); })
-  .catch((e) => { view.innerHTML = `<p>${esc(e.message)}</p>`; });
+getJSON("/api/nights")
+  .then((j) => { NIGHTS = j.nights; loadState = "ok"; currentTab() === "home" ? window.homeStats(NIGHTS) : route(); })
+  .catch((e) => { loadState = "error"; loadError = e.message; if (currentTab() !== "home") route(); });
 
 function inRange(range) {
   const last = NIGHTS[NIGHTS.length - 1].day;
@@ -104,7 +112,7 @@ function renderTrends() {
   view.innerHTML = `
     <div class="head">
       <div><h1>${title}</h1>
-        <p class="muted">Dots are single nights. The line is a 7-night average. The shaded band is your usual range (middle 80%).
+        <p class="muted">Dots are single nights. The line is a 7-night average. The shaded band is your usual range, from the 10th to the 90th percentile of nights (p10 to p90).
         ${trendState.range === "all" ? "Oura changed its sleep algorithm between 2022 and 2025, so sleep stages before 2025 are not comparable with later ones." : ""}</p></div>
       <div class="seg" role="group" aria-label="Range">${RANGES.map(([k, l]) => `<button type="button" data-range="${k}" aria-pressed="${k === trendState.range}">${l}</button>`).join("")}</div>
     </div>
@@ -140,11 +148,15 @@ function trendCard(rows, key) {
   return `<article class="card">${top}
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big num">${withUnit(now, key)}</span>${delta(now, med, key, sd)}</div>
     <span class="muted" style="font-size:12px">Last 7 nights vs median ${withUnit(med, key)}</span>
-    <svg viewBox="0 0 400 96" preserveAspectRatio="none" role="img" aria-label="${esc(m.label)}: ${pts.length} nights, 7-night average ${esc(withUnit(now, key))}">
+    <div class="plot${Y(p10) - Y(p90) < 30 ? " thin" : ""}">
+    <svg viewBox="0 0 400 96" preserveAspectRatio="none" role="img" aria-label="${esc(m.label)}: ${pts.length} nights, 7-night average ${esc(withUnit(now, key))}, usual range ${esc(withUnit(p10, key))} to ${esc(withUnit(p90, key))}">
       <rect x="0" y="${Y(p90)}" width="400" height="${(Y(p10) - Y(p90)).toFixed(1)}" fill="#DDF1EA"></rect>
       <path d="${dots}" fill="none" stroke="#A9CDF2" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
       <path d="${line}" fill="none" stroke="${m.color}" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
     </svg>
+    <span class="bound hi num" style="top:${(Y(p90) / 96 * 100).toFixed(1)}%" aria-hidden="true">p90 ${withUnit(p90, key)}</span>
+    <span class="bound lo num" style="top:${(Y(p10) / 96 * 100).toFixed(1)}%" aria-hidden="true">p10 ${withUnit(p10, key)}</span>
+    </div>
     <div class="axis"><span>${shortDate(rows[0].day, long)}</span><span>${shortDate(rows[rows.length - 1].day, long)}</span></div>
   </article>`;
 }
@@ -385,3 +397,5 @@ function renderCompare() {
   document.getElementById("c-group").onchange = (ev) => { cmpState.group = ev.target.value; renderCompare(); };
   document.getElementById("c-range").onchange = (ev) => { cmpState.range = ev.target.value; renderCompare(); };
 }
+
+route();
