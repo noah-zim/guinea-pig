@@ -267,3 +267,15 @@ def test_build_keeps_latest_version_of_each_record(tmp_path):
     assert "timestamp_local" not in [r[0] for r in con.execute("DESCRIBE heartrate").fetchall()]
     # Nested sleep series stay queryable.
     assert con.execute("SELECT len(heart_rate.items) FROM sleep WHERE id = 'sleep-1'").fetchone() == (3,)
+
+
+def test_build_drops_records_deleted_at_the_source(tmp_path):
+    raw = tmp_path / "raw"
+    tag = lambda i, day, name: {"id": i, "start_day": day, "custom_name": name, "tag_type_code": "custom"}
+    store.write_raw(raw, "enhanced_tag", "20261202T000000Z", "a", {"start_date": "2026-11-25", "end_date": "2026-12-03"},
+                    [{"data": [tag("old", "2026-12-02", "mispeled"), tag("edge", "2026-11-27", "x"), tag("before", "2026-11-26", "y")]}])
+    # The next pull no longer returns "old" (deleted in the app) or "edge" (on the range's first day).
+    store.write_raw(raw, "enhanced_tag", "20261203T000000Z", "a", {"start_date": "2026-11-27", "end_date": "2026-12-04"},
+                    [{"data": [tag("new", "2026-12-02", "misspelled")]}])
+    names = sorted(r["custom_name"] for r in store.latest_records(raw / "enhanced_tag"))
+    assert names == ["misspelled", "x", "y"]  # deleted one gone; boundary and out-of-range ones kept

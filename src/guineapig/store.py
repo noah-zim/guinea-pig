@@ -61,11 +61,26 @@ def add_local_times(rec: dict) -> dict:
     return {**rec, **extra}
 
 
+def _record_day(rec: dict) -> str | None:
+    return rec.get("day") or rec.get("start_day")
+
+
 def latest_records(endpoint_dir: Path) -> list[dict]:
-    """Merge every raw file for one endpoint. Later fetches win, so Oura's revisions replace old values."""
+    """Merge every raw file for one endpoint. Later fetches win, so Oura's revisions replace old values.
+
+    Deletions: a later fetch returns everything that still exists in its date range. So when it
+    covers a day, records from that day that it did not return were deleted at the source (a tag
+    removed in the Oura app, say) and are dropped. Only days strictly inside the range count, which
+    leaves a one-day margin for how each API matches its range ends.
+    """
     records: dict[str, dict] = {}
     for f in sorted(endpoint_dir.glob("*.json")):  # names start with fetched_at, so this is time order
         doc = json.loads(f.read_text())
+        params = doc.get("params") or {}
+        start, end = params.get("start_date") or params.get("from"), params.get("end_date") or params.get("to")
+        if start and end:
+            for k in [k for k, r in records.items() if (d := _record_day(r)) and start < d[:10] < end]:
+                del records[k]
         for page in doc["pages"]:
             if "data" in page:  # Oura collections
                 items = page["data"]
