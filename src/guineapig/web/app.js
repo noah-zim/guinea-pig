@@ -72,6 +72,37 @@ function delta(now, base, key, spread) {
   return `<span class="${m.dir === 0 ? "flat" : good ? "down" : "up"}">${d > 0 ? "▲" : "▼"} ${fmtv(Math.abs(d), key)} ${d > 0 ? "above" : "below"} your median</span>`;
 }
 
+// ---------- tooltips ----------
+const tip = document.createElement("div");
+tip.className = "tip"; tip.setAttribute("role", "tooltip");
+document.body.appendChild(tip);
+function showTip(html, ev, owner = "chart") {
+  tip.innerHTML = html; tip.dataset.owner = owner; tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY - h - 12;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y < 8) y = ev.clientY + 16;
+  tip.style.transform = `translate(${Math.max(8, x)}px, ${y}px)`;
+}
+function hideTip() { tip.classList.remove("on"); }
+// Any element with data-tip gets a tooltip on hover.
+document.addEventListener("pointermove", (e) => {
+  const t = e.target.closest && e.target.closest("[data-tip]");
+  if (t) showTip(t.dataset.tip, e, "attr"); else if (tip.dataset.owner === "attr") hideTip();
+});
+window.addEventListener("scroll", hideTip, { passive: true });
+function nightName(day, year) { // the night that ended on the morning of `day`
+  const d = addDays(day, -1);
+  return `${DOW[new Date(d + "T12:00:00Z").getUTCDay()]} night, ${shortDate(d, year)}`;
+}
+// Hairline plus dot that follows the pointer inside a chart container.
+function hoverMarker(el, dot = true) {
+  const mk = document.createElement("span");
+  mk.className = "hover"; mk.innerHTML = `<i class="hl"></i>${dot ? '<i class="hd"></i>' : ""}`;
+  el.appendChild(mk);
+  return mk;
+}
+
 // ---------- routing ----------
 const TABS = ["home", "trends", "night", "compare"];
 let loadState = "loading", loadError = "";
@@ -126,8 +157,27 @@ function renderTrends() {
       <div class="weeks">${["deep_min", "hr_first4h", "es_heavy_snore_min"].map((k) => weekBars(rows, k)).join("")}</div>
     </section>`;
   view.querySelectorAll("[data-range]").forEach((b) => (b.onclick = () => { trendState.range = b.dataset.range; renderTrends(); }));
+  view.querySelectorAll(".plot[data-key]").forEach(bindTrendHover);
 }
 
+function bindTrendHover(el) {
+  const key = el.dataset.key, h = TREND_HOVER[key];
+  if (!h) return;
+  const mk = hoverMarker(el), hd = mk.querySelector(".hd");
+  el.addEventListener("pointermove", (ev) => {
+    const r = el.getBoundingClientRect();
+    const xv = h.x0 + Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (h.x1 - h.x0);
+    let best = h.pts[0];
+    for (const p of h.pts) if (Math.abs(p.x - xv) < Math.abs(best.x - xv)) best = p;
+    mk.style.left = `${((best.x - h.x0) / (h.x1 - h.x0)) * 100}%`;
+    hd.style.top = `${(Number(h.Y(best.y)) / 96) * 100}%`;
+    mk.classList.add("on");
+    showTip(`<b>${nightName(best.day, h.long)}</b><br>${withUnit(best.y, key)}<span class="sub"> · 7-night average ${withUnit(best.avg, key)}</span>`, ev);
+  });
+  el.addEventListener("pointerleave", () => { mk.classList.remove("on"); hideTip(); });
+}
+
+const TREND_HOVER = {};
 function trendCard(rows, key) {
   const m = METRICS[key];
   const pts = rows.filter((r) => fin(r[key])).map((r) => ({ x: dayNum(r.day), y: Number(r[key]), day: r.day }));
@@ -144,15 +194,17 @@ function trendCard(rows, key) {
   pts.forEach((p, i) => {
     const w = pts.slice(Math.max(0, i - 6), i + 1).filter((q) => p.x - q.x < 14);
     const gap = i > 0 && p.x - pts[i - 1].x > 10;
-    line += `${i === 0 || gap ? "M" : "L"}${X(p.x)} ${Y(mean(w.map((q) => q.y)))}`;
+    p.avg = mean(w.map((q) => q.y));
+    line += `${i === 0 || gap ? "M" : "L"}${X(p.x)} ${Y(p.avg)}`;
   });
   const now = mean(ys.slice(-7));
   const sd = Math.sqrt(variance(ys));
   const long = x1 - x0 > 366;
+  TREND_HOVER[key] = { pts, x0, x1, Y, long };
   return `<article class="card">${top}
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big num">${withUnit(now, key)}</span>${delta(now, med, key, sd)}</div>
     <span class="muted" style="font-size:12px">Last 7 nights vs median ${withUnit(med, key)}</span>
-    <div class="plot">
+    <div class="plot" data-key="${key}">
     <svg viewBox="0 0 400 96" preserveAspectRatio="none" role="img" aria-label="${esc(m.label)}: ${pts.length} nights, 7-night average ${esc(withUnit(now, key))}, usual range ${esc(withUnit(p10, key))} to ${esc(withUnit(p90, key))}">
       <rect x="0" y="${Y(p90)}" width="400" height="${(Y(p10) - Y(p90)).toFixed(1)}" fill="#DDF1EA"></rect>
       <path d="${dots}" fill="none" stroke="#A9CDF2" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
@@ -174,7 +226,7 @@ function weekBars(rows, key) {
   const floor = min - (max - min) * 0.6 - 1e-9;
   return `<div style="display:flex;flex-direction:column;gap:6px">
     <b style="font-size:13px">${m.label}${m.unit ? ", " + m.unit : ""} <span class="muted" style="font-weight:400">· ${m.src}</span></b>
-    <div class="bars">${by.map((b) => `<div class="bar"><span class="num">${fmtv(b.v, key)}</span>
+    <div class="bars">${by.map((b) => `<div class="bar" data-tip="${esc(`<b>${DOW_LONG[b.d]} nights</b><br>${withUnit(b.v, key)} on average<span class="sub"> · ${b.n} nights</span>`)}"><span class="num">${fmtv(b.v, key)}</span>
       <i style="height:${Math.round(((b.v - floor) / (max - floor)) * 110)}px;background:${b.d === "Fri" || b.d === "Sat" ? "#E5873A" : m.color}"></i>
       <span class="muted">${b.d}</span></div>`).join("")}</div></div>`;
 }
@@ -289,7 +341,7 @@ function drawNight(d, row) {
         <div>Heart rate<small>Oura, 5-min · dashed: your median</small></div>
         <div>Bed temperature<small>Eight Sleep, hourly</small><small>${tempNote}</small></div>
       </div>
-      <div style="min-width:0">
+      <div style="min-width:0" class="nightplot">
         <svg viewBox="0 0 1000 402" preserveAspectRatio="none" role="img" aria-label="Sleep stages from both devices, snoring, heart rate and bed temperature across the night">
           ${shade}${stageSvg(ol)}${stageSvg(el)}
           <rect x="0" y="158" width="1000" height="34" fill="#F6F8F7"></rect>
@@ -300,6 +352,8 @@ function drawNight(d, row) {
         <div class="ticks num">${ticks}</div>
       </div>
     </div>`;
+
+  bindNightHover({ t0, t1, off, ouraRuns, esStages, snore, o, bedT, roomT });
 
   // notes
   const notes = [];
@@ -316,6 +370,32 @@ function drawNight(d, row) {
   }
   notes.push(["Tags", row.tags && row.tags.length ? row.tags.map(esc).join(" · ") : "None this night."]);
   document.getElementById("notes").innerHTML = notes.map(([h, p]) => `<div class="panel"><h2 style="font-size:17px">${h}</h2><p>${p}</p></div>`).join("");
+}
+
+function bindNightHover(d) {
+  const el = document.querySelector("#timeline .nightplot");
+  if (!el) return;
+  const mk = hoverMarker(el, false);
+  const at = (rs, t) => { const r = rs.find((q) => t >= q.a && t < q.b); return r ? r.v : null; };
+  const cap = (v) => v[0].toUpperCase() + v.slice(1);
+  const near = (ps, t) => { let b = null; for (const p of ps) if (fin(p[1]) && Math.abs(p[0] - t) <= 1800 && (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t))) b = p; return b; };
+  el.addEventListener("pointermove", (ev) => {
+    const svg = el.querySelector("svg").getBoundingClientRect();
+    if (ev.clientY > svg.bottom) { mk.classList.remove("on"); hideTip(); return; }
+    const fx = Math.min(1, Math.max(0, (ev.clientX - svg.left) / svg.width)), t = d.t0 + fx * (d.t1 - d.t0);
+    mk.style.left = `${fx * 100}%`; mk.classList.add("on");
+    const lt = new Date((t + d.off) * 1000), hh = lt.getUTCHours(), mm = lt.getUTCMinutes();
+    const lines = [`<b>${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}</b>`];
+    const os = at(d.ouraRuns, t), es = at(d.esStages, t), sn = at(d.snore, t);
+    lines.push(`Oura: ${os ? cap(os) : "–"}<span class="sub"> · Eight Sleep: ${es ? cap(es) : "–"}</span>`);
+    if (sn) lines.push(`${cap(sn)} snoring`);
+    const hr = d.o && d.o.hr && d.o.hr.items;
+    if (hr) { const v = hr[Math.round((t - d.o.hr.start) / d.o.hr.interval)]; if (fin(v)) lines.push(`Heart rate ${Number(v).toFixed(0)} bpm`); }
+    const b = near(d.bedT, t), rm = near(d.roomT, t);
+    if (b) lines.push(`Bed ${withUnit(b[1], "es_bed_temp")}${rm ? `<span class="sub"> · room ${withUnit(rm[1], "es_room_temp")}</span>` : ""}`);
+    showTip(lines.join("<br>"), ev);
+  });
+  el.addEventListener("pointerleave", () => { mk.classList.remove("on"); hideTip(); });
 }
 
 // ---------- Compare ----------

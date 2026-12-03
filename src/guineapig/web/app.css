@@ -246,3 +246,22 @@ select { min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; pa
   .home h1 { font-size: 30px; }
   .caption { font-size: 17px; }
 }
+
+/* ---------- hover tooltips ---------- */
+.tip { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; max-width: 260px; padding: 6px 9px; border-radius: 8px;
+  background: rgba(23, 51, 58, .92); color: #fff; font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity .12s; box-shadow: 0 4px 14px rgba(23, 51, 58, .18); }
+.tip.on { opacity: 1; }
+.tip b { font-weight: 700; }
+.tip .sub { color: rgba(255, 255, 255, .7); }
+.plot, .nightplot { position: relative; }
+.plot { cursor: crosshair; }
+.nightplot { cursor: crosshair; }
+.hover { position: absolute; top: 0; left: 0; width: 0; height: 96px; pointer-events: none; opacity: 0; transition: opacity .1s; }
+.nightplot .hover { height: 402px; }
+.hover.on { opacity: 1; }
+.hover .hl { position: absolute; top: 0; bottom: 0; left: 0; border-left: 1px solid rgba(23, 51, 58, .28); }
+.hover .hd { position: absolute; left: -4.5px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
+.bar { cursor: default; }
+.bar:hover i { filter: brightness(1.08); }
+@media (prefers-reduced-motion: reduce) { .tip, .hover { transition: none; } }
