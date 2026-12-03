@@ -58,12 +58,10 @@ select { min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; pa
 .card { background: var(--paper); border-radius: 14px; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .card svg { display: block; width: 100%; height: 96px; }
-.plot { position: relative; }
-.bound { position: absolute; left: 3px; font-size: 10.5px; line-height: 1; font-weight: 600; color: var(--ink-soft); background: rgba(255, 255, 255, .72); padding: 2px 4px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
-.bound.hi { transform: translateY(2px); }
-.bound.lo { transform: translateY(calc(-100% - 2px)); }
-.plot.thin .bound.hi { transform: translateY(calc(-100% - 1px)); }
-.plot.thin .bound.lo { transform: translateY(1px); }
+.plot { position: relative; margin: 12px 0; }
+.bound { position: absolute; left: 2px; font-size: 10px; line-height: 1; color: var(--ink-soft); opacity: .7; pointer-events: none; white-space: nowrap; }
+.bound.hi { transform: translateY(calc(-100% - 2px)); }
+.bound.lo { transform: translateY(2px); }
 .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-soft); }
 
 .weeks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
