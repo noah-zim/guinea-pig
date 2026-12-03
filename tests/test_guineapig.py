@@ -208,7 +208,9 @@ def test_dashboard_api_nights_and_night(tmp_path):
         "sleepQualityScore": {"heartRate": {"current": 55.0}, "hrv": {"current": 25.0}, "respiratoryRate": {"current": 14.0}},
         "sessions": [{"ts": "2026-11-01T23:05:00-05:00", "stages": [{"stage": "light", "duration": 600}, {"stage": "deep", "duration": 1200}],
                       "snoring": [{"intensity": "none", "duration": 300}, {"intensity": "heavy", "duration": 120}],
-                      "timeseries": {"tempBedC": [["t", 30.0]], "tempRoomC": [["t", 19.0]]}}]}]}])
+                      "timeseries": {"tempBedC": [["2026-11-01T23:05:00-05:00", 30.0], ["2026-11-02T00:05:00-05:00", 28.0],
+                                                   ["2026-11-02T01:05:00-05:00", 26.0], ["2026-11-02T02:05:00-05:00", 34.0]],
+                                     "tempRoomC": [["2026-11-01T23:05:00-05:00", 20.0]]}}]}]}])
     store.write_raw(raw, "daily_sleep", "20261202T000000Z", "a", {}, [{"data": [
         {"id": "ds1", "day": "2026-11-02", "score": 81, "timestamp": "2026-11-02T00:00:00-05:00"}]}])
     db = store.build(data, log=lambda _: None)
@@ -220,11 +222,15 @@ def test_dashboard_api_nights_and_night(tmp_path):
     assert r["night_of"] == "Sun" and r["tags"] == ["magnesium"]
     assert r["wakes_ge5"] == 1 and r["deep_min"] == 50
     assert r["es_heavy_snore_min"] == 5 and r["es_deep_min"] == 70
+    assert r["es_bed_temp_3h"] == pytest.approx(82.4) and r["es_bed_temp"] == pytest.approx(85.1)
+    assert r["es_room_temp"] == pytest.approx(68.0)
 
     d = dash.night(db, date(2026, 11, 2))
     assert d["oura"]["phases"] == "4211223" and d["oura"]["utc_offset"] == "-05:00"
     assert d["eightsleep"]["snoring"][1]["intensity"] == "heavy"
     assert d["eightsleep"]["start"] == pytest.approx(d["oura"]["start"] + 300)
+    assert len(d["eightsleep"]["bed_temp"]) == 4 and d["eightsleep"]["bed_temp"][0][1] == pytest.approx(86.0)
+    assert d["eightsleep"]["bed_temp"][1][0] - d["eightsleep"]["bed_temp"][0][0] == 3600
     json.dumps(d, default=str)  # serializable as the server sends it
 
 

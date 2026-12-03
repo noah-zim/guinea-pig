@@ -92,6 +92,7 @@ SELECT day,
   sleepQualityScore.heartRate."current" AS heart_rate, sleepQualityScore.hrv."current" AS hrv,
   sleepQualityScore.respiratoryRate."current" AS breathing_rate,
   list_avg(list_transform(sessions[1].timeseries.tempBedC, lambda x: x[2]::DOUBLE)) AS bed_temp_c,
+  list_avg(list_transform(sessions[1].timeseries.tempBedC[1:3], lambda x: x[2]::DOUBLE)) AS bed_temp_first3h_c,
   list_avg(list_transform(sessions[1].timeseries.tempRoomC, lambda x: x[2]::DOUBLE)) AS room_temp_c,
   score
 FROM eightsleep_trends

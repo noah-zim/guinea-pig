@@ -36,8 +36,21 @@ SELECT m.day, m.bedtime_start_local AS bedtime, m.bedtime_end_local AS waketime,
 FROM m LEFT JOIN per USING (id) ORDER BY m.day
 """
 
-ES_SQL = """SELECT day, snore_min, heavy_snore_min, deep_min, waso_min, wakeups, heart_rate, hrv
-            FROM eightsleep_nights"""
+ES_SQL = """SELECT day, snore_min, heavy_snore_min, deep_min, waso_min, wakeups, heart_rate, hrv,
+            bed_temp_c, bed_temp_first3h_c, room_temp_c FROM eightsleep_nights"""
+
+
+def to_f(c):
+    """Eight Sleep reports Celsius; the dashboard shows Fahrenheit."""
+    return None if c is None else round(c * 9 / 5 + 32, 2)
+
+
+def es_fields(e: dict) -> dict:
+    return {"es_snore_min": e.get("snore_min"), "es_heavy_snore_min": e.get("heavy_snore_min"),
+            "es_deep_min": e.get("deep_min"), "es_waso_min": e.get("waso_min"), "es_wakeups": e.get("wakeups"),
+            "es_heart_rate": e.get("heart_rate"), "es_hrv": e.get("hrv"),
+            "es_bed_temp": to_f(e.get("bed_temp_c")), "es_bed_temp_3h": to_f(e.get("bed_temp_first3h_c")),
+            "es_room_temp": to_f(e.get("room_temp_c"))}
 
 # Oura's headline scores, one per day (latest record if Oura sent more than one).
 SCORES_SQL = """SELECT day, arg_max(score, timestamp) AS score FROM {table} GROUP BY day"""
@@ -89,18 +102,12 @@ def nights(db_path: Path) -> dict:
             **r, "wakes_ge5": wakes, "waso_min": waso,
             "sleep_score": scores["daily_sleep"].get(r["day"]), "readiness_score": scores["daily_readiness"].get(r["day"]),
             "night_of": (r["day"] - timedelta(days=1)).strftime("%a"),
-            "es_snore_min": e.get("snore_min"), "es_heavy_snore_min": e.get("heavy_snore_min"),
-            "es_deep_min": e.get("deep_min"), "es_waso_min": e.get("waso_min"), "es_wakeups": e.get("wakeups"),
-            "es_heart_rate": e.get("heart_rate"), "es_hrv": e.get("hrv"),
-            "tags": tags.get(r["day"]) or [],
+            **es_fields(e), "tags": tags.get(r["day"]) or [],
         })
         seen.add(r["day"])
     for d, e in es.items():  # Eight Sleep nights without an Oura night
         if d not in seen:
-            out.append({"day": d, "night_of": (d - timedelta(days=1)).strftime("%a"), "tags": tags.get(d) or [],
-                        "es_snore_min": e.get("snore_min"), "es_heavy_snore_min": e.get("heavy_snore_min"),
-                        "es_deep_min": e.get("deep_min"), "es_waso_min": e.get("waso_min"),
-                        "es_wakeups": e.get("wakeups"), "es_heart_rate": e.get("heart_rate"), "es_hrv": e.get("hrv")})
+            out.append({"day": d, "night_of": (d - timedelta(days=1)).strftime("%a"), "tags": tags.get(d) or [], **es_fields(e)})
     out.sort(key=lambda r: r["day"])
     return {"nights": out}
 
@@ -111,6 +118,18 @@ def _epoch(ts) -> float | None:
     if isinstance(ts, datetime):
         return ts.timestamp()
     return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+def _temps(series) -> list:
+    """[[timestamp, celsius], ...] -> [[epoch seconds, fahrenheit], ...], skipping unreadable points."""
+    out = []
+    for p in series or []:
+        try:  # DuckDB hands these back as JSON text, e.g. '"2026-11-01T23:05:00Z"' and '30.5'
+            ts, c = (json.loads(v) if isinstance(v, str) else v for v in p[:2])
+            out.append([_epoch(ts), to_f(float(c))])
+        except (TypeError, ValueError, IndexError):
+            continue
+    return out
 
 
 def night(db_path: Path, day: date) -> dict:
@@ -131,7 +150,9 @@ def night(db_path: Path, day: date) -> dict:
             sessions = (r[0] if r else None) or []
             if sessions:
                 s = max(sessions, key=lambda s: len(s.get("stages") or []))
-                es = {"start": _epoch(s.get("ts")), "stages": s.get("stages") or [], "snoring": s.get("snoring") or []}
+                ts = s.get("timeseries") or {}
+                es = {"start": _epoch(s.get("ts")), "stages": s.get("stages") or [], "snoring": s.get("snoring") or [],
+                      "bed_temp": _temps(ts.get("tempBedC")), "room_temp": _temps(ts.get("tempRoomC"))}
     finally:
         con.close()
     out = {"day": day.isoformat(), "oura": None, "eightsleep": es}

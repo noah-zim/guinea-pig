@@ -5,7 +5,7 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DOW_LONG = { Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday" };
 const V2_START = "2025-01-01"; // Oura's v2 sleep algorithm: stages before this are not comparable
 
-// dir: +1 higher is better, -1 lower is better. dec: decimals shown.
+// dir: +1 higher is better, -1 lower is better, 0 neither. dec: decimals shown.
 const METRICS = {
   sleep_score: { label: "Sleep score", src: "Oura", unit: "", dir: 1, color: "#1F7A55", dec: 0 },
   readiness_score: { label: "Readiness score", src: "Oura", unit: "", dir: 1, color: "#1F7A55", dec: 0 },
@@ -24,10 +24,14 @@ const METRICS = {
   latency_min: { label: "Time to fall asleep", src: "Oura", unit: "min", dir: -1, color: "#17333A", dec: 0 },
   es_snore_min: { label: "Snoring, any", src: "Eight Sleep", unit: "min", dir: -1, color: "#E5873A", dec: 0 },
   es_deep_min: { label: "Deep sleep", src: "Eight Sleep", unit: "min", dir: 1, color: "#2F6FD6", dec: 0 },
+  es_bed_temp_3h: { label: "Bed temperature, first 3 h", src: "Eight Sleep", unit: "°F", dir: 0, color: "#E5873A", dec: 1 },
+  es_bed_temp: { label: "Bed temperature, whole night", src: "Eight Sleep", unit: "°F", dir: 0, color: "#E5873A", dec: 1 },
+  es_room_temp: { label: "Room temperature", src: "Eight Sleep", unit: "°F", dir: 0, color: "#46606A", dec: 1 },
 };
-const TREND_KEYS = ["sleep_score", "deep_min", "hr_first4h", "hrv", "es_heavy_snore_min", "wakes_ge5", "sleep_h", "readiness_score"];
+const TREND_KEYS = ["sleep_score", "deep_min", "hr_first4h", "hrv", "es_heavy_snore_min", "wakes_ge5", "sleep_h", "readiness_score", "es_bed_temp_3h"];
 const COMPARE_KEYS = ["sleep_score", "readiness_score", "hr_first4h", "hrv_first2h", "avg_hr", "hrv", "lowest_hr", "deep_min", "awake_min", "waso_min",
-  "wakes_ge5", "efficiency", "sleep_h", "latency_min", "es_heavy_snore_min", "es_snore_min", "es_deep_min"];
+  "wakes_ge5", "efficiency", "sleep_h", "latency_min", "es_heavy_snore_min", "es_snore_min", "es_deep_min",
+  "es_bed_temp_3h", "es_bed_temp", "es_room_temp"];
 
 let NIGHTS = [];
 const view = document.getElementById("view");
@@ -65,7 +69,7 @@ function delta(now, base, key, spread) {
   const d = now - base, m = METRICS[key];
   if (Math.abs(d) < 0.1 * (spread || 1)) return `<span class="flat">about your usual</span>`;
   const good = Math.sign(d) * m.dir > 0;
-  return `<span class="${good ? "down" : "up"}">${d > 0 ? "▲" : "▼"} ${fmtv(Math.abs(d), key)} ${d > 0 ? "above" : "below"} your median</span>`;
+  return `<span class="${m.dir === 0 ? "flat" : good ? "down" : "up"}">${d > 0 ? "▲" : "▼"} ${fmtv(Math.abs(d), key)} ${d > 0 ? "above" : "below"} your median</span>`;
 }
 
 // ---------- routing ----------
@@ -198,12 +202,13 @@ function renderNight() {
         <button type="button" class="iconbtn" id="next" aria-label="Next night" ${i >= days.length - 1 ? "disabled" : ""}>›</button>
       </div>
     </div>
-    <section class="chips" aria-label="Summary">${["deep_min", "hr_first4h", "es_heavy_snore_min", "wakes_ge5"].map(chip).join("")}</section>
+    <section class="chips" aria-label="Summary">${["deep_min", "hr_first4h", "es_heavy_snore_min", "wakes_ge5", "es_bed_temp_3h"].map(chip).join("")}</section>
     <section class="panel" aria-label="Night timeline">
       <div class="head"><h2>The night, minute by minute</h2>
         <div class="legend"><span><i style="background:#2F6FD6"></i>Deep</span><span><i style="background:#A9CDF2"></i>Light</span>
         <span><i style="background:#7C6BC4"></i>REM</span><span><i style="background:#F4A3A8"></i>Awake</span>
-        <span><i style="background:#E5873A"></i>Heavy snoring</span><span><i style="background:#F3C49A"></i>Light snoring</span></div></div>
+        <span><i style="background:#E5873A"></i>Heavy snoring</span><span><i style="background:#F3C49A"></i>Light snoring</span>
+        <span><i style="background:#C2410C;height:3px"></i>Bed temperature</span></div></div>
       <div id="timeline"><p class="muted">Loading the night…</p></div>
     </section>
     <section class="notes" id="notes"></section>`;
@@ -249,7 +254,23 @@ function drawNight(d, row) {
     it.forEach((v, k) => { if (!fin(v)) { pen = false; return; } hr += `${pen ? "L" : "M"}${X(o.hr.start + k * o.hr.interval)} ${Y(Number(v))}`; pen = true; });
     const ref = quantile(vals(NIGHTS.filter((r) => r.day < row.day && r.day >= addDays(row.day, -30)), "hr_first4h"), 0.5);
     if (fin(ref) && ref > lo && ref < hi) hrRef = `<line x1="0" x2="1000" y1="${Y(ref)}" y2="${Y(ref)}" stroke="#46606A" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></line>`;
-    shade = `<rect x="${X(o.hr.start)}" y="0" width="${(X(o.hr.start + 4 * 3600) - X(o.hr.start)).toFixed(1)}" height="312" fill="#E5873A" fill-opacity=".07"></rect>`;
+    shade = `<rect x="${X(o.hr.start)}" y="0" width="${(X(o.hr.start + 4 * 3600) - X(o.hr.start)).toFixed(1)}" height="402" fill="#E5873A" fill-opacity=".07"></rect>`;
+  }
+  let temp = "", tempNote = "no data";
+  const bedT = (e && e.bed_temp) || [], roomT = (e && e.room_temp) || [];
+  if (bedT.length) {
+    const tv = [...bedT, ...roomT].map((p) => p[1]).filter(fin);
+    const lo = Math.min(...tv) - 1, hi = Math.max(...tv) + 1, top = 328, h = 68;
+    const Y = (v) => (top + h - ((v - lo) / (hi - lo)) * h).toFixed(1);
+    const line = (pts) => pts.filter((p) => fin(p[1])).map((p, k) => `${k ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join("");
+    const dots = bedT.filter((p) => fin(p[1])).map((p) => `M${X(p[0])} ${Y(p[1])}l0 .01`).join("");
+    temp = `<rect x="0" y="322" width="1000" height="80" fill="#FFF8F1"></rect>
+      <path d="${line(roomT)}" fill="none" stroke="#46606A" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"></path>
+      <path d="${line(bedT)}" fill="none" stroke="#C2410C" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+      <path d="${dots}" fill="none" stroke="#C2410C" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`;
+    const bv = bedT.map((p) => p[1]).filter(fin);
+    tempNote = `Bed ${fmtv(Math.min(...bv), "es_bed_temp")} to ${withUnit(Math.max(...bv), "es_bed_temp")}`;
+    if (roomT.length) tempNote += ` · dashed: room, about ${withUnit(mean(roomT.map((p) => p[1]).filter(fin)), "es_room_temp")}`;
   }
   // hour ticks in the local time of the night
   const off = o && o.utc_offset ? (o.utc_offset[0] === "-" ? -1 : 1) * (Number(o.utc_offset.slice(1, 3)) * 60 + Number(o.utc_offset.slice(4, 6))) * 60 : -new Date(t0 * 1000).getTimezoneOffset() * 60;
@@ -266,13 +287,15 @@ function drawNight(d, row) {
         <div>Eight Sleep stages<small>${e ? "Deep " + withUnit(row.es_deep_min, "es_deep_min") : "no data"}</small></div>
         <div>Snoring<small>${e ? withUnit(row.es_heavy_snore_min, "es_heavy_snore_min") + " heavy" : "no data"}</small></div>
         <div>Heart rate<small>Oura, 5-min · dashed: your median</small></div>
+        <div>Bed temperature<small>Eight Sleep, hourly</small><small>${tempNote}</small></div>
       </div>
       <div style="min-width:0">
-        <svg viewBox="0 0 1000 312" preserveAspectRatio="none" role="img" aria-label="Sleep stages from both devices, snoring, and heart rate across the night">
+        <svg viewBox="0 0 1000 402" preserveAspectRatio="none" role="img" aria-label="Sleep stages from both devices, snoring, heart rate and bed temperature across the night">
           ${shade}${stageSvg(ol)}${stageSvg(el)}
           <rect x="0" y="158" width="1000" height="34" fill="#F6F8F7"></rect>
           <path d="${lightS}" fill="#F3C49A"></path><path d="${heavy}" fill="#E5873A"></path>
           ${hrRef}<path d="${hr}" fill="none" stroke="#17333A" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+          ${temp}
         </svg>
         <div class="ticks num">${ticks}</div>
       </div>
