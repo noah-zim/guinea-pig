@@ -198,7 +198,7 @@ def test_dashboard_api_nights_and_night(tmp_path):
              "sleep_phase_30_sec": p30, "sleep_phase_5_min": "4211223", "hrv": {"interval": 300.0, "items": [20.0, 22.0], "timestamp": "2026-11-01T23:00:00-05:00"}}
     store.write_raw(raw, "sleep", "20261202T000000Z", "a", {}, [{"data": [night]}])
     store.write_raw(raw, "enhanced_tag", "20261202T000000Z", "a", {}, [{"data": [
-        {"id": "t1", "tag_type_code": "tag_generic_magnesium", "custom_name": None, "start_day": "2026-11-01", "start_time": "2026-11-01T20:05:59-05:00"}]}])
+        {"id": "t1", "tag_type_code": "tag_generic_late_meal", "custom_name": None, "start_day": "2026-11-01", "start_time": "2026-11-01T20:05:59-05:00"}]}])
     store.write_raw(raw, "eightsleep_trends", "20261202T000000Z", "a", {}, [{"days": [{
         "day": "2026-11-02", "snoreDuration": 600, "heavySnoreDuration": 300, "deepDuration": 4200, "wasoDuration": 600,
         "wakeupCount": 1, "sleepDuration": 25000, "remDuration": 5000, "lightDuration": 15000, "deepPercent": 0.17,
@@ -219,7 +219,7 @@ def test_dashboard_api_nights_and_night(tmp_path):
     assert rows[0]["sleep_score"] == 81 and rows[0]["readiness_score"] is None
     assert len(rows) == 1
     r = rows[0]
-    assert r["night_of"] == "Sun" and r["tags"] == ["magnesium"]
+    assert r["night_of"] == "Sun" and r["tags"] == ["late_meal"]
     assert r["wakes_ge5"] == 1 and r["deep_min"] == 50
     assert r["es_heavy_snore_min"] == 5 and r["es_deep_min"] == 70
     assert r["es_bed_temp_3h"] == pytest.approx(82.4) and r["es_bed_temp"] == pytest.approx(85.1)

@@ -407,7 +407,7 @@ function groupDefs() {
     { id: "late", a: "Bedtime after 11 pm", b: "Bedtime before 11 pm", test: (r) => (bedHour(r) === null ? null : bedHour(r) >= 23) },
     { id: "early", a: "Bedtime before 10 pm", b: "Bedtime 10 pm or later", test: (r) => (bedHour(r) === null ? null : bedHour(r) < 22) },
   ];
-  // Pool every drinking tag (e.g. "alcohol 1", "alcohol 2+", Oura's built-in alcohol tag), but not "no alcohol".
+  // Pool every drinking tag (any tag mentioning alcohol, drinks, wine or beer, including Oura's built-in one), but not "no alcohol".
   const isDrink = (t) => /alcohol|drink|wine|beer/.test(t) && !/^no\b|^none\b|no alcohol/.test(t);
   if (NIGHTS.filter((r) => (r.tags || []).some(isDrink)).length >= 5) {
     defs.push({ id: "anyalcohol", a: "Nights with any alcohol tag", b: "Nights without one", test: (r) => (r.tags || []).some(isDrink) });
